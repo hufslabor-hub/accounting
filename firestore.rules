@@ -21,10 +21,49 @@ service cloud.firestore {
         && request.auth.token.email.lower() in get(/databases/$(database)/documents/accessControl/allowedEmails).data.emails;
     }
 
+    // 동아리활동 지원서 공개 제출 검증 (club-form.html — 로그인 없이 만들기만 가능)
+    // 글자 수·행 수 상한은 club-docs.js 의 LIMITS 와 맞춰야 합니다.
+    // 목록 안의 각 칸 글자 수는 규칙으로 검사할 수 없어, 문서 전체 크기(1MiB)와 사진 크기 제한에 의지합니다.
+    function validClubText(v, maxLen) {
+      return v is string && v.size() <= maxLen;
+    }
+
+    function validClubSubmission(d) {
+      return d.keys().hasOnly(['schema', 'status', 'submittedAt', 'club', 'planRows', 'members', 'plan'])
+        && d.schema == 1
+        && d.status == 'new'
+        && d.submittedAt == request.time
+        && d.club is map
+        && d.club.keys().hasOnly(['name', 'representative', 'repTitle', 'purpose', 'bank', 'account', 'accountHolder', 'contact'])
+        && validClubText(d.club.name, 80) && d.club.name.size() > 0
+        && validClubText(d.club.representative, 40) && d.club.representative.size() > 0
+        && validClubText(d.club.repTitle, 30)
+        && validClubText(d.club.purpose, 300) && d.club.purpose.size() > 0
+        && validClubText(d.club.bank, 30) && d.club.bank.size() > 0
+        && validClubText(d.club.account, 40) && d.club.account.size() > 0
+        && validClubText(d.club.accountHolder, 40) && d.club.accountHolder.size() > 0
+        && validClubText(d.club.contact, 40)
+        && d.planRows is list && d.planRows.size() >= 1 && d.planRows.size() <= 12
+        && d.members is list && d.members.size() >= 1 && d.members.size() <= 80
+        && d.plan is map
+        && d.plan.keys().hasOnly(['title', 'sections', 'photo'])
+        && validClubText(d.plan.title, 100) && d.plan.title.size() > 0
+        && d.plan.sections is list && d.plan.sections.size() >= 1 && d.plan.sections.size() <= 8
+        && (!('photo' in d.plan) || (d.plan.photo is string && d.plan.photo.size() <= 200000));
+    }
+
     // 목록은 등록된 사용자만 읽을 수 있고, 수정은 Firebase 콘솔에서만 가능
     match /accessControl/{docId} {
       allow read: if isAllowedUser();
       allow write: if false;
+    }
+
+    // 동아리활동 지원서 제출함: 누구나 만들 수 있지만(검증 통과 시), 읽기·상태 변경·삭제는 허용된 담당자만
+    match /clubApplications/{applicationId} {
+      allow create: if validClubSubmission(request.resource.data);
+      allow read, delete: if isAllowedUser();
+      allow update: if isAllowedUser()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'registeredAt', 'registeredBy', 'entryId']);
     }
 
     // 기부금영수증: 주민번호 명단(registry)과 설정(settings: 노조 파일 암호·지식출판콘텐츠원 금액)
@@ -65,9 +104,11 @@ service cloud.firestore {
       match /receipts/{entryId} {
         allow read, delete: if isAllowedUser();
         allow create, update: if isAllowedUser()
-          && request.resource.data.keys().hasOnly(['name', 'type', 'data', 'size', 'updatedAt', 'updatedBy'])
+          && request.resource.data.keys().hasOnly(['name', 'type', 'data', 'size', 'morePages', 'updatedAt', 'updatedBy'])
           && request.resource.data.data is string
           && request.resource.data.data.size() < 950000
+          && (!('morePages' in request.resource.data)
+              || (request.resource.data.morePages is list && request.resource.data.morePages.size() <= 12))
           && request.resource.data.updatedBy == request.auth.uid;
       }
     }

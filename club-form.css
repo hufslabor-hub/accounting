@@ -1,0 +1,53 @@
+/* 동아리활동 지원서 공개 제출 페이지 (로그인 없이 쓰는 별도 화면) */
+*{box-sizing:border-box;}
+body{margin:0;background:#eaf3dc;color:#1f2d2a;font-family:'Pretendard',-apple-system,'Malgun Gothic',sans-serif;font-size:15px;line-height:1.6;}
+.cf-head{max-width:860px;margin:0 auto;padding:28px 16px 8px;}
+.cf-org{margin:0;color:#4d6b5c;font-weight:600;font-size:13px;letter-spacing:.04em;}
+.cf-head h1{margin:2px 0 8px;font-size:26px;color:#2f3f48;}
+.cf-lead{margin:0;color:#3b4b45;}
+#cf-main{max-width:860px;margin:0 auto;padding:8px 16px 56px;}
+.cf-card{background:#f8faf3;border:1px solid #cfd9c4;padding:20px 20px 22px;margin:14px 0;}
+.cf-card h2{margin:0 0 12px;font-size:18px;color:#2f3f48;display:flex;align-items:center;gap:10px;}
+.cf-card h2 span{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:#3b4a53;color:#fff;font-size:13px;}
+.cf-help{margin:0 0 10px;color:#4d5f57;font-size:14px;}
+.cf-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px 14px;}
+.cf-wide{grid-column:1/-1;}
+.cf-field{display:flex;flex-direction:column;gap:5px;font-weight:600;font-size:14px;}
+.cf-field small{font-weight:400;color:#6b7a73;}
+input[type=text],input:not([type]),input[type=file],textarea{width:100%;padding:10px 11px;border:1px solid #b9c7b0;background:#fff;font:inherit;font-weight:400;font-size:16px;color:#1f2d2a;border-radius:4px;}
+textarea{resize:vertical;}
+input:focus,textarea:focus{outline:2px solid #3b4a53;outline-offset:1px;}
+.cf-rows{display:flex;flex-direction:column;gap:8px;margin:8px 0;}
+.cf-row{display:grid;gap:6px;padding:8px;border:1px solid #dbe3d2;background:#fff;position:relative;}
+.cf-row-plan{grid-template-columns:1fr 2fr .8fr 1fr 1fr auto;}
+.cf-row-member{grid-template-columns:1.2fr 1.6fr auto 1.2fr auto;align-items:center;}
+.cf-row input[type=checkbox]{width:20px;height:20px;}
+.cf-union{display:flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap;}
+.cf-del{border:1px solid #c9b5ae;background:#fff;color:#8a3b30;width:34px;height:34px;cursor:pointer;font-size:16px;line-height:1;border-radius:4px;}
+.cf-sections{display:flex;flex-direction:column;gap:10px;margin:8px 0;}
+.cf-section{border:1px solid #dbe3d2;background:#fff;padding:10px;display:grid;gap:6px;}
+.cf-section-head{display:grid;grid-template-columns:1fr auto;gap:6px;}
+.cf-photo-box{margin-top:14px;}
+#cf-photo-preview{margin-top:8px;display:flex;align-items:flex-end;gap:12px;}
+#cf-photo-preview img{max-width:260px;max-height:200px;border:1px solid #cbd5c2;}
+.cf-check{display:flex;gap:10px;align-items:flex-start;font-size:14px;}
+.cf-check input{width:20px;height:20px;margin-top:3px;flex:none;}
+.cf-trap{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;}
+.cf-btn{font:inherit;font-weight:700;border:1px solid #3b4a53;padding:11px 18px;cursor:pointer;border-radius:4px;font-size:15px;}
+.cf-btn-main{background:#3b4a53;color:#fff;}
+.cf-btn-main:disabled{opacity:.5;cursor:wait;}
+.cf-btn-sub{background:#fff;color:#2f3f48;padding:7px 12px;font-size:14px;}
+#cf-preview-btn{margin-top:14px;width:100%;padding:14px;font-size:16px;}
+.cf-actions{display:flex;gap:10px;justify-content:space-between;margin-top:14px;}
+.cf-actions .cf-btn-main{flex:1;padding:14px;}
+.cf-error{margin:12px 0 0;padding:10px 12px;background:#fbe5e3;border:1px solid #c0392b;color:#8a1f14;font-size:14px;white-space:pre-line;}
+.cf-done{text-align:center;padding:36px 20px;}
+.cf-done b{font-size:20px;letter-spacing:.1em;}
+[hidden]{display:none !important;}
+@media (max-width:640px){
+  .cf-grid{grid-template-columns:1fr;}
+  .cf-row-plan,.cf-row-member{grid-template-columns:1fr 1fr;}
+  .cf-row-plan .cf-wide-m,.cf-row-member .cf-wide-m{grid-column:1/-1;}
+  .cf-head h1{font-size:22px;}
+  .cd-paper{padding:18px 12px;}
+}

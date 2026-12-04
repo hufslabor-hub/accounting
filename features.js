@@ -103,45 +103,40 @@
   }
 
   /**
-   * budgetStatus 결과를 화면 문구로. fmt: 금액 → '1,234원' (기본값 제공)
-   * @returns {{level, headline, detail}}  headline: 한 줄 안내/경고(없으면 ''), detail: 예산·집행·진행 중·잔여 요약
+   * budgetStatus 결과를 '예산 힌트' 카드에 그릴 내용으로 (v2.13 화면의 문구·숫자 칸·막대 규칙).
+   * fmt: 금액 → '1,234원' (기본값 제공)
+   * @returns {{level, message, rows:[라벨, 금액][4], barPct}}
+   *   rows: 예산 / 승인 집행(수입은 '승인 수입') / 진행 중 / 잔여(수입은 '남은 목표')
+   *   barPct: 진행 막대 폭 0~100 (입력 금액까지 반영한 소진율)
    */
   function describeBudget(s, fmt) {
     const f = typeof fmt === 'function' ? fmt : (n) => `${Math.round(n).toLocaleString('ko-KR')}원`;
-    const pct = (v) => `${(Math.round(v * 10) / 10).toFixed(1)}%`;
-    const out = { level: s.level, headline: '', detail: '' };
-    const parts = (label) => [`${label} ${f(s.budget)}`, `승인 ${f(s.approved)}`, `진행 중 ${f(s.pending)}`];
-
-    if (s.level === 'info') {
-      out.detail = s.budget > 0
-        ? `수입 예산 ${f(s.budget)} · 승인 ${f(s.approved)}${s.pending ? ` · 진행 중 ${f(s.pending)}` : ''}`
-        : `수입 예산이 설정되지 않은 목입니다 · 승인 ${f(s.approved)}`;
-      return out;
-    }
-    if (s.budget <= 0) {
-      if (s.level === 'nobudget') {
-        out.headline = '이 목은 예산이 설정되지 않았습니다.';
-        return out;
-      }
-      out.headline = s.newAmount
-        ? `⛔ 예산이 없는 목입니다. 이 금액을 입력하면 ${f(s.used + s.newAmount)}을 지출하게 됩니다.`
-        : `⛔ 예산이 없는 목인데 이미 ${f(s.used)}이 집행·진행 중입니다.`;
-      out.detail = `예산 ${f(0)} · 승인 ${f(s.approved)} · 진행 중 ${f(s.pending)}`;
-      return out;
-    }
-    out.detail = `${parts('예산').join(' · ')} · 잔여 ${f(s.remaining)} (소진 ${pct(s.pctNow)})`;
+    const pct = (v) => (v == null ? '-' : `${v.toFixed(1)}%`);
+    const income = s.type === 'income';
+    let message = '';
     if (s.level === 'over') {
-      out.headline = s.newAmount
-        ? `⛔ 예산 초과: 이 금액을 입력하면 예산을 ${f(s.overBy)} 초과합니다.`
-        : `⛔ 예산 초과: 이미 예산을 ${f(s.overBy)} 초과했습니다.`;
+      message = s.budget > 0
+        ? `⛔ 이 금액을 넣으면 예산을 ${f(s.overBy)} 초과합니다.`
+        : '⛔ 이 목에는 배정된 예산이 없습니다.';
     } else if (s.level === 'warn') {
-      out.headline = s.newAmount
-        ? `⚠ 주의: 이 금액을 입력하면 예산의 ${pct(s.pctAfter)}를 소진합니다 (잔여 ${f(s.remainingAfter)}).`
-        : `⚠ 주의: 이미 예산의 ${pct(s.pctNow)}를 소진한 목입니다 (잔여 ${f(s.remaining)}).`;
+      message = `⚠ 이 금액을 넣으면 집행률이 ${pct(s.pctAfter)}가 됩니다. (잔여 ${f(s.remainingAfter)})`;
+    } else if (s.level === 'nobudget') {
+      message = '이 목에는 배정된 예산이 없습니다.';
+    } else if (s.level === 'info') {
+      message = s.budget > 0 ? `수입 예산 대비 ${pct(s.pctAfter)}` : '수입 예산이 없는 항목입니다.';
     } else if (s.newAmount) {
-      out.headline = `이 금액을 입력하면 잔여 ${f(s.remainingAfter)} (소진 ${pct(s.pctAfter)})`;
+      message = `이 금액을 넣으면 잔여는 ${f(s.remainingAfter)} (집행률 ${pct(s.pctAfter)})`;
+    } else {
+      message = `현재 집행률 ${pct(s.pctNow)}`;
     }
-    return out;
+    const rows = [
+      ['예산', f(s.budget)],
+      [`승인 ${income ? '수입' : '집행'}`, f(s.approved)],
+      ['진행 중', f(s.pending)],
+      [income ? '남은 목표' : '잔여', f(s.remaining)]
+    ];
+    const barPct = s.pctAfter == null ? (s.level === 'over' ? 100 : 0) : Math.max(0, Math.min(100, s.pctAfter));
+    return { level: s.level, message, rows, barPct };
   }
 
   /**

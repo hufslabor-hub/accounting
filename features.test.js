@@ -9,6 +9,8 @@ const assert = (c, m) => {
   c ? passed++ : failed++;
   console.log(c ? '  ✓' : '  ✗', m);
 };
+// 값 비교(실패하면 실제값·기대값을 함께 표시)
+const eq = (a, b, m) => assert(JSON.stringify(a) === JSON.stringify(b), `${m}${JSON.stringify(a) === JSON.stringify(b) ? '' : `  (실제: ${JSON.stringify(a)}, 기대: ${JSON.stringify(b)})`}`);
 
 console.log('1) 금액 해석');
 assert(F.parseAmount('1,000') === 1000 && F.parseAmount(' 50,000원 ') === 50000, '쉼표·원 제거');
@@ -38,33 +40,37 @@ assert(noBudgetSpend.level === 'over', '예산 없이 지출하면 over');
 const inc = F.budgetStatus({ type: 'income', budget: 1000, approved: 2000, pending: 0, newAmount: 0 });
 assert(inc.level === 'info' && inc.overBy === 0, '수입은 경고 없이 info');
 
-console.log('2-2) 예산 문구 (describeBudget)');
+console.log('2-2) 예산 힌트 카드 내용 (describeBudget) — v2.13 화면과 동일한 문구');
 {
   const won = (n) => `${Math.round(n).toLocaleString('ko-KR')}원`;
   const desc = (p) => F.describeBudget(F.budgetStatus(p), won);
   let d = desc({ type: 'expense', budget: 1000000, approved: 300000, pending: 100000, newAmount: 0 });
-  assert(d.level === 'ok' && d.headline === '', '여유 있고 금액 미입력이면 안내 문구 없음');
-  assert(d.detail.includes('예산 1,000,000원') && d.detail.includes('승인 300,000원') && d.detail.includes('진행 중 100,000원') && d.detail.includes('잔여 600,000원') && d.detail.includes('소진 40.0%'), '예산·승인·진행 중·잔여·소진율 요약');
+  assert(d.level === 'ok' && d.message === '현재 집행률 40.0%', '금액 없음: 현재 집행률');
+  eq(d.rows, [['예산', '1,000,000원'], ['승인 집행', '300,000원'], ['진행 중', '100,000원'], ['잔여', '600,000원']], '숫자 4칸: 예산 / 승인 집행 / 진행 중 / 잔여');
+  eq(d.barPct, 40, '막대 폭 = 소진율');
   d = desc({ type: 'expense', budget: 1000000, approved: 300000, pending: 100000, newAmount: 50000 });
-  assert(d.level === 'ok' && d.headline.includes('잔여 550,000원') && d.headline.includes('45.0%'), '금액 입력 시 입력 후 잔여·소진율');
-  d = desc({ type: 'expense', budget: 1000000, approved: 800000, pending: 50000, newAmount: 0 });
-  assert(d.level === 'warn' && d.headline.startsWith('⚠ 주의') && d.headline.includes('이미') && d.headline.includes('85.0%'), '이미 80% 넘게 소진한 목은 금액을 넣기 전에도 주의');
+  assert(d.level === 'ok' && d.message === '이 금액을 넣으면 잔여는 550,000원 (집행률 45.0%)', '금액 입력: 입력 후 잔여·집행률');
+  eq(d.barPct, 45, '막대는 입력 금액까지 반영');
   d = desc({ type: 'expense', budget: 1000000, approved: 700000, pending: 50000, newAmount: 60000 });
-  assert(d.level === 'warn' && d.headline.includes('이 금액을 입력하면') && d.headline.includes('81.0%'), '입력하면 80%를 넘는 경우 주의');
+  assert(d.level === 'warn' && d.message === '⚠ 이 금액을 넣으면 집행률이 81.0%가 됩니다. (잔여 190,000원)', '80% 이상: 주의 문구');
   d = desc({ type: 'expense', budget: 1000000, approved: 900000, pending: 50000, newAmount: 80000 });
-  assert(d.level === 'over' && d.headline.startsWith('⛔ 예산 초과') && d.headline.includes('30,000원'), '입력하면 예산 초과 → 초과액 표시');
-  d = desc({ type: 'expense', budget: 1000000, approved: 1100000, pending: 0, newAmount: 0 });
-  assert(d.level === 'over' && d.headline.includes('이미') && d.headline.includes('100,000원'), '이미 초과한 목');
+  assert(d.level === 'over' && d.message === '⛔ 이 금액을 넣으면 예산을 30,000원 초과합니다.', '예산 초과: 초과액');
+  eq(d.barPct, 100, '초과해도 막대는 100%까지');
   d = desc({ type: 'expense', budget: 1000000, approved: 800000, pending: 0, newAmount: 200000 });
-  assert(d.level === 'warn' && d.headline.includes('100.0%'), '정확히 예산만큼 쓰면 초과가 아니라 주의(100%)');
+  assert(d.level === 'warn' && d.message.includes('100.0%'), '정확히 예산만큼이면 초과가 아니라 주의(100%)');
   d = desc({ type: 'expense', budget: 0, approved: 0, pending: 0, newAmount: 0 });
-  assert(d.level === 'nobudget' && d.headline.includes('예산이 설정되지 않았습니다') && d.detail === '', '예산도 지출도 없으면 안내만');
+  assert(d.level === 'nobudget' && d.message === '이 목에는 배정된 예산이 없습니다.', '예산도 집행도 없는 목');
+  eq(d.rows, [['예산', '0원'], ['승인 집행', '0원'], ['진행 중', '0원'], ['잔여', '0원']], '예산 없는 목도 숫자 4칸 카드를 그대로 표시');
+  eq(d.barPct, 0, '예산 없는 목의 막대는 비어 있음');
   d = desc({ type: 'expense', budget: 0, approved: 0, pending: 0, newAmount: 30000 });
-  assert(d.level === 'over' && d.headline.includes('예산이 없는 목') && d.headline.includes('30,000원'), '예산 없는 목에 입력하면 경고');
+  assert(d.level === 'over' && d.message === '⛔ 이 목에는 배정된 예산이 없습니다.' && d.barPct === 100, '예산 없는 목에 입력: 경고 + 막대 100%');
   d = desc({ type: 'income', budget: 5000000, approved: 1000000, pending: 200000, newAmount: 0 });
-  assert(d.level === 'info' && d.headline === '' && d.detail.includes('수입 예산 5,000,000원') && d.detail.includes('진행 중 200,000원'), '수입은 경고 없이 정보만');
+  assert(d.level === 'info' && d.message === '수입 예산 대비 24.0%', '수입: 수입 예산 대비');
+  eq(d.rows, [['예산', '5,000,000원'], ['승인 수입', '1,000,000원'], ['진행 중', '200,000원'], ['남은 목표', '3,800,000원']], '수입: 승인 수입 / 남은 목표');
+  d = desc({ type: 'income', budget: 0, approved: 0, pending: 0, newAmount: 0 });
+  assert(d.message === '수입 예산이 없는 항목입니다.', '수입 예산이 없는 항목');
   d = desc({ type: 'expense', budget: 1000000, approved: 900000, pending: 0, newAmount: -300000 });
-  assert(d.level === 'ok' && d.headline.includes('잔여 400,000원'), '환불(음수)은 잔여를 늘림');
+  assert(d.level === 'ok' && d.message === '이 금액을 넣으면 잔여는 400,000원 (집행률 60.0%)', '환불(음수)은 잔여를 늘림');
 }
 
 console.log('2-3) 승인 집행액 — 관·항 이름의 접미사 차이 무시');

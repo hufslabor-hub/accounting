@@ -1,0 +1,26 @@
+/* 동아리활동 지원서·활동계획서 서류 양식 — 공개 제출 페이지(club-form.html)와 담당자 앱이 함께 씁니다 */
+.cd-doc{font-family:'Pretendard',-apple-system,'Malgun Gothic',sans-serif;color:#111;background:#fff;font-size:14px;line-height:1.65;}
+.cd-title{margin:0 0 24px;text-align:center;font-size:24px;font-weight:600;letter-spacing:.06em;color:#111;}
+.cd-info{list-style:none;margin:0 0 6px;padding:0;}
+.cd-info li{margin:4px 0;overflow-wrap:anywhere;}
+.cd-h{margin:18px 0 6px;font-weight:600;}
+.cd-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px;}
+.cd-table th{background:#767676;color:#fff;font-weight:500;padding:6px 4px;text-align:center;border:0;}
+.cd-table td{padding:5px 6px;border-bottom:1px solid #555;text-align:center;overflow-wrap:anywhere;}
+.cd-table td.cd-left{text-align:left;}
+.cd-plan-table th:nth-child(1){width:15%;} .cd-plan-table th:nth-child(3){width:13%;} .cd-plan-table th:nth-child(4){width:16%;} .cd-plan-table th:nth-child(5){width:14%;}
+.cd-member-table th:nth-child(1){width:10%;} .cd-member-table th:nth-child(2){width:18%;} .cd-member-table th:nth-child(4){width:16%;} .cd-member-table th:nth-child(5){width:20%;}
+.cd-closing{margin:36px 0 6px;text-align:center;font-size:15px;}
+.cd-date{margin:10px 0 24px;text-align:center;font-size:15px;}
+.cd-sign{margin:0;text-align:center;font-size:18px;font-weight:600;}
+.cd-section{margin:0 0 14px;}
+.cd-item{margin:2px 0 2px 14px;overflow-wrap:anywhere;}
+.cd-photo{margin:18px 0 0;text-align:center;}
+.cd-photo img{max-width:100%;max-height:430px;object-fit:contain;}
+
+/* 영수증용 쪽 이미지를 만들 때 쓰는 A4 폭 틀 (좌우 여백 48px = 약 12.7mm) */
+.cd-flow{width:210mm;box-sizing:border-box;padding:0 48px;background:#fff;}
+.cd-render-host{position:absolute;left:-10000px;top:0;}
+
+/* 화면 미리보기용 종이 */
+.cd-paper{max-width:794px;margin:0 auto 14px;padding:32px 40px;background:#fff;border:1px solid #cfd6d3;box-shadow:0 1px 6px rgba(0,0,0,.08);}

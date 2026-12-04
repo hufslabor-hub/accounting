@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>동아리활동 지원서 제출 — 한국외국어대학교 노동조합</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
+<link rel="stylesheet" href="club-doc.css">
+<link rel="stylesheet" href="club-form.css">
+</head>
+<body>
+<header class="cf-head">
+  <p class="cf-org">한국외국어대학교 노동조합</p>
+  <h1>동아리활동 지원서 제출</h1>
+  <p class="cf-lead">동아리활동 지원서와 활동계획서를 입력해 제출해 주세요. 제출하신 내용은 노동조합 담당자만 볼 수 있으며, 담당자가 확인한 뒤 지원 절차를 진행합니다.</p>
+</header>
+
+<main id="cf-main">
+  <form id="cf-form" novalidate autocomplete="off">
+
+    <section class="cf-card">
+      <h2><span>1</span>동아리 정보</h2>
+      <div class="cf-grid">
+        <label class="cf-field cf-wide">동아리 명칭 *<input id="cf-name" maxlength="80" placeholder="예: 한국외국어대학교 교직원 농구 동호회"></label>
+        <label class="cf-field">대표자 *<input id="cf-rep" maxlength="40" placeholder="예: 홍길동"></label>
+        <label class="cf-field">대표자 직함<input id="cf-rep-title" maxlength="30" value="회장"></label>
+        <label class="cf-field cf-wide">활동 목적 *<textarea id="cf-purpose" rows="2" maxlength="300" placeholder="예: 직원의 체력증진과 친목도모"></textarea></label>
+        <label class="cf-field">은행 *<input id="cf-bank" maxlength="30" placeholder="예: 우리은행"></label>
+        <label class="cf-field">계좌번호 *<input id="cf-account" maxlength="40" inputmode="numeric" placeholder="숫자와 하이픈(-)만"></label>
+        <label class="cf-field">예금주 *<input id="cf-holder" maxlength="40" placeholder="예: 김총무"></label>
+        <label class="cf-field">연락처 (선택)<input id="cf-contact" maxlength="40" inputmode="tel" placeholder="담당자가 확인 연락 시 사용"></label>
+      </div>
+    </section>
+
+    <section class="cf-card">
+      <h2><span>2</span>주요 활동계획</h2>
+      <p class="cf-help">월간·학기별 등 활동을 한 줄씩 적어 주세요.</p>
+      <div class="cf-rows" id="cf-plan-rows"></div>
+      <button type="button" class="cf-btn cf-btn-sub" id="cf-add-plan">+ 활동 행 추가</button>
+    </section>
+
+    <section class="cf-card">
+      <h2><span>3</span>회원 명단</h2>
+      <p class="cf-help">엑셀에서 <b>성명 · 소속 · 조합원여부(O) · 비고</b> 열을 복사해 아래 칸에 붙여넣고 [명단 반영]을 누르면 한꺼번에 입력됩니다. 직접 한 명씩 입력해도 됩니다.</p>
+      <textarea id="cf-member-paste" rows="3" spellcheck="false" placeholder="엑셀에서 복사한 명단을 여기에 붙여넣기"></textarea>
+      <button type="button" class="cf-btn cf-btn-sub" id="cf-apply-paste">명단 반영</button>
+      <div class="cf-rows" id="cf-members"></div>
+      <button type="button" class="cf-btn cf-btn-sub" id="cf-add-member">+ 회원 행 추가</button>
+    </section>
+
+    <section class="cf-card">
+      <h2><span>4</span>활동계획서</h2>
+      <label class="cf-field">제목 <small>(비워 두면 “○○○○년 [동아리 명칭] 활동 계획”으로 자동 입력)</small><input id="cf-plan-title" maxlength="100"></label>
+      <p class="cf-help">항목 묶음마다 제목을 적고, 아래 칸에 <b>한 줄에 하나씩</b> 세부 내용을 적어 주세요.</p>
+      <div class="cf-sections" id="cf-sections"></div>
+      <button type="button" class="cf-btn cf-btn-sub" id="cf-add-section">+ 항목 묶음 추가</button>
+      <div class="cf-photo-box">
+        <label class="cf-field">활동 사진 (선택)<input type="file" id="cf-photo" accept="image/*"></label>
+        <div id="cf-photo-preview" hidden><img alt="활동 사진 미리보기"><button type="button" class="cf-btn cf-btn-sub" id="cf-photo-remove">사진 삭제</button></div>
+      </div>
+    </section>
+
+    <section class="cf-card">
+      <label class="cf-check"><input type="checkbox" id="cf-consent"> <span>회원 명단에는 개인정보(성명·소속)가 포함됩니다. <b>대표자인 저는 명단에 포함된 회원들에게 동아리활동 지원 신청 목적으로 제출한다는 사실을 알리고 동의를 받았습니다.</b> *</span></label>
+      <div class="cf-trap" aria-hidden="true"><label>웹사이트<input id="cf-website" tabindex="-1" autocomplete="off"></label></div>
+      <p class="cf-error" id="cf-error" role="alert" hidden></p>
+      <button type="submit" class="cf-btn cf-btn-main" id="cf-preview-btn">제출 내용 확인하기</button>
+    </section>
+  </form>
+
+  <section id="cf-preview" class="cf-card" hidden>
+    <h2>제출 전 확인</h2>
+    <p class="cf-help">아래와 같이 제출됩니다. 내용이 맞으면 [제출하기]를 눌러 주세요.</p>
+    <div id="cf-preview-docs"></div>
+    <p class="cf-error" id="cf-submit-error" role="alert" hidden></p>
+    <div class="cf-actions">
+      <button type="button" class="cf-btn cf-btn-sub" id="cf-back">수정하기</button>
+      <button type="button" class="cf-btn cf-btn-main" id="cf-submit">제출하기</button>
+    </div>
+  </section>
+
+  <section id="cf-done" class="cf-card cf-done" hidden>
+    <h2>제출되었습니다</h2>
+    <p>접수번호 <b id="cf-receipt-no"></b></p>
+    <p>노동조합 담당자가 내용을 확인한 뒤 지원 절차를 진행합니다. 이 창은 닫으셔도 됩니다.</p>
+  </section>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="club-docs.js"></script>
+<script src="club-form.js"></script>
+</body>
+</html>

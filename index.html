@@ -10,6 +10,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="club-doc.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
 <body>
@@ -47,6 +48,7 @@
       <button class="tab-btn" data-view="budget">예산</button>
       <button class="tab-btn" data-view="staff">사용자</button>
       <button class="tab-btn" data-view="donation">기부금영수증</button>
+<button class="tab-btn" data-view="club">동아리<span class="tab-badge hidden" id="club-tab-badge"></span></button>
     </nav>
      <span id="app-date" class="app-date"></span>
     <time id="app-clock" class="app-clock" datetime="" aria-label="한국 표준시">--:--:--</time>
@@ -70,6 +72,7 @@
   <div class="report-actions">
     <button class="btn-primary btn-compact" id="btn-reload-report" type="button"><span class="btn-step">1</span>보고서 새로고침</button>
     <button class="btn-primary btn-compact btn-soft" id="btn-rebuild-report" type="button"><span class="btn-step">2</span>집계 다시 계산</button>
+    <button class="btn-revert btn-compact" id="btn-open-export" type="button">자료 내보내기 (CSV·XLSX)</button>
     <span class="report-actions-hint">숫자가 이상하면 먼저 1번으로 새로고침하고, 그래도 맞지 않을 때만 2번을 실행하세요. 2번은 승인 내역 전체를 다시 읽습니다.</span>
   </div>
 </div>
@@ -412,6 +415,45 @@
     </section>
 
   </div>
+<div class="view" id="view-club">
+  <section>
+    <div class="sec-head"><span class="sec-num">01</span><h2>동아리활동 지원서 받기</h2></div>
+    <div class="card">
+      <p class="sec-desc" style="margin:0 0 10px;">동아리 대표가 <b>로그인 없이</b> 동아리활동 지원서와 활동계획서를 제출하는 페이지입니다. 아래 주소를 동아리 대표에게 전달하세요. 제출된 내용은 이 앱의 담당자만 볼 수 있고, 확인한 뒤 <b>[새 입력으로 등록]</b>을 누르면 새 입력 내역이 만들어지고 서류가 영수증으로 첨부됩니다.</p>
+      <div class="club-link-row">
+        <input type="text" id="club-link" readonly aria-label="동아리 제출 페이지 주소">
+        <button class="btn-revert" id="btn-club-copy" type="button">링크 복사</button>
+        <a class="btn-revert" id="club-link-open" href="club-form.html" target="_blank" rel="noopener">열어 보기</a>
+      </div>
+      <p class="sec-desc club-note">링크를 아는 사람은 누구나 제출할 수 있습니다. 잘못되었거나 스팸인 제출은 아래 목록에서 삭제하세요. 등록은 담당자가 확인한 뒤에만 이루어집니다.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num">02</span><h2>지원 설정</h2></div>
+    <div class="card">
+      <div class="club-settings-grid">
+        <div class="field"><label for="club-amount">고정 지원 금액(원)</label><input type="text" id="club-amount" inputmode="numeric" placeholder="예: 300,000" autocomplete="off"></div>
+        <div class="field"><label for="club-mok">세부 계정과목(목)</label><select id="club-mok"></select></div>
+        <div class="field club-settings-save"><button class="btn-primary" id="btn-club-save-settings" type="button">설정 저장</button></div>
+      </div>
+      <p class="sec-desc club-note" id="club-settings-status" role="status">모든 동아리에 같은 금액으로 새 입력 내역을 만듭니다. 등록할 때 개별로 고칠 수도 있습니다.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head"><span class="sec-num">03</span><h2>제출된 지원서 <span class="count-pill" id="club-count">0</span></h2><button class="btn-revert" id="btn-club-refresh" type="button">새로고침</button></div>
+    <div class="card">
+      <div class="table-scroll club-table-scroll">
+        <table class="transaction-table club-table">
+          <thead><tr><th>접수일시</th><th>동아리</th><th>대표자</th><th>회원</th><th>상태</th><th>작업</th></tr></thead>
+          <tbody id="club-body"></tbody>
+        </table>
+      </div>
+      <p class="sec-desc club-note" id="club-list-status" role="status"></p>
+    </div>
+  </section>
+</div>
 <div class="view" id="view-donation">
   <section>
     <div class="sec-head"><span class="sec-num">☰</span><h2>전자기부금영수증 만들기</h2></div>
@@ -618,6 +660,30 @@
     </div>
   </dialog>
 
+  <dialog class="club-dialog" id="club-dialog" aria-labelledby="club-dialog-title">
+    <div class="payment-dialog-header">
+      <h2 id="club-dialog-title">동아리활동 지원서</h2>
+      <button class="btn-auth" type="button" id="btn-club-close">닫기</button>
+    </div>
+    <div class="club-dialog-body">
+      <div id="club-dialog-docs"></div>
+      <div class="club-register" id="club-register">
+        <h3>새 입력으로 등록</h3>
+        <p class="sec-desc" style="margin:0 0 10px;">등록하면 새 입력(입력 내역)에 <b>지출 내역</b>이 만들어지고, 지원서·활동계획서가 <b>영수증</b>으로 첨부됩니다.</p>
+        <div class="club-register-grid">
+          <div class="field"><label for="club-reg-date">결제일</label><input type="date" id="club-reg-date"></div>
+          <div class="field"><label for="club-reg-mok">세부 계정과목</label><select id="club-reg-mok"></select></div>
+          <div class="field"><label for="club-reg-amount">금액(원)</label><input type="text" id="club-reg-amount" inputmode="numeric" autocomplete="off"></div>
+          <div class="field"><label for="club-reg-spender">담당자</label><input type="text" id="club-reg-spender" list="staff-name-options" placeholder="입력자 이름" autocomplete="off"></div>
+          <div class="field club-wide"><label for="club-reg-desc">내용</label><input type="text" id="club-reg-desc" autocomplete="off"></div>
+          <div class="field club-wide"><label for="club-reg-payee">지급처</label><input type="text" id="club-reg-payee" autocomplete="off"></div>
+        </div>
+        <p id="club-reg-status" class="club-reg-status" role="status"></p>
+        <button class="btn-primary" id="btn-club-register" type="button">새 입력으로 등록</button>
+      </div>
+    </div>
+  </dialog>
+
   <dialog class="payment-report-dialog" id="payment-report-dialog" aria-labelledby="payment-report-dialog-title">
     <div class="payment-dialog-header">
       <h2 id="payment-report-dialog-title">지급 보고서</h2>
@@ -635,9 +701,32 @@
 </div>
   </dialog>
 
+  <dialog class="export-dialog" id="export-dialog" aria-labelledby="export-dialog-title">
+    <div class="payment-dialog-header">
+      <h2 id="export-dialog-title">자료 내보내기 (백업)</h2>
+      <button class="btn-auth" type="button" id="btn-export-close">닫기</button>
+    </div>
+    <div class="export-dialog-body">
+      <p class="sec-desc" style="margin:0 0 12px;"><b id="export-year">-</b>년 회계연도의 결산 자료를 파일로 저장합니다. 엑셀(.xlsx)은 <b>시트 여러 개를 한 파일</b>로, CSV는 <b>자료마다 파일 하나</b>(여러 개를 고르면 .zip으로 묶음)로 만들어집니다.</p>
+      <fieldset class="export-group">
+        <legend>파일 형식</legend>
+        <label class="export-choice"><input type="radio" name="export-format" value="xlsx" checked> 엑셀 (.xlsx) — 시트 여러 개, 한 파일</label>
+        <label class="export-choice"><input type="radio" name="export-format" value="csv"> CSV — 자료마다 파일 (여러 개면 .zip)</label>
+      </fieldset>
+      <fieldset class="export-group">
+        <legend>포함할 자료</legend>
+        <div id="export-choices"></div>
+      </fieldset>
+      <p class="sec-desc export-note">내려받기를 누르면 이 회계연도의 <b>모든 내역을 서버에서 한 번 읽습니다</b>(내역 1건당 읽기 1회, 무료 일일 한도에 포함). 월별 자료는 보고서 탭과 같은 기준(승인월, 1월~N월 누적)으로 계산합니다. 영수증 이미지는 포함되지 않으며 전체 복원용 백업은 &lsquo;장부 백업(JSON)&rsquo;을 사용하세요.</p>
+      <p id="export-status" class="export-status" role="status"></p>
+      <button class="btn-primary" id="btn-export-run" type="button">내려받기</button>
+    </div>
+  </dialog>
+
   <footer>
 <span>한국외국어대학교 노동조합</span>
 <button class="btn-text" id="btn-export-ledger" type="button">장부 백업(JSON)</button>
+<button class="btn-text" id="btn-open-export-footer" type="button">자료 내보내기(CSV·XLSX)</button>
 <span id="footer-sync">-</span>
   </footer>
 </div>
@@ -647,7 +736,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
 <!-- APP_BUILD: stamp-version.mjs 실행 시 자동으로 갱신됩니다 -->
-<script>window.APP_BUILD = '20261113-0033';</script>
+<script>window.APP_BUILD = '20261204-0756';</script>
 <script src="domain.js"></script>
 <script>
 /* 초기 데이터(data.json)를 먼저 읽은 뒤 app.js를 실행합니다.
@@ -661,7 +750,7 @@
   if(tag) tag.textContent = 'v' + build;
   function start(){
     // 순서를 지켜 불러옵니다 (내역 처리 규칙 → 화면 기능 규칙 → 기부금영수증 모듈 → app.js)
-    ['entry-tools.js', 'features.js', 'donation.js', 'xls-protected.js', 'donation-ui.js', 'app.js'].forEach(function(src){
+    ['entry-tools.js', 'features.js', 'club-docs.js', 'export-tools.js', 'donation.js', 'xls-protected.js', 'donation-ui.js', 'app.js', 'club-ui.js', 'export-ui.js'].forEach(function(src){
       var s = document.createElement('script');
       s.src = src + '?v=' + encodeURIComponent(build);
       s.async = false;

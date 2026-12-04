@@ -40,7 +40,7 @@ let bulkUnapproveIds = new Set();   // 결의 내역: 일괄 승인 취소 대�
 let bulkGroupByApprovalNo = true;   // 같은 승인번호는 함께 선택
 let budgetBalanceTimer = null;     // 새 입력: 예산 잔액 표시 재계산 타이머
 let budgetSummaryRequested = false;   // 새 입력: 승인 집행액(보고서 집계)을 이미 한 번 불러와 봤는지
-let budgetSummaryLoading = false;     // 새 입력: 승인 집행액을 불러오는 중인지
+let budgetHintToken = 0;              // 새 입력: 예산 힌트 최신 요청 번호(늦게 끝난 요청이 화면을 덮어쓰지 않도록)
 let currentStatusEntry = '전체';
 let currentGubun = '지출';
 let budgetMigrationMessage = '';
@@ -624,6 +624,7 @@ async function initializeApplicationData(){
   appReady = true;
   renderAll();
   watchSharedData();
+  if(typeof clubOnReady==='function') clubOnReady();   // 동아리 탭: 새 제출 수 표시
 }
 
 async function handleAuthState(user){
@@ -2500,10 +2501,13 @@ async function buildReceiptPayload(file){
 
 async function saveReceipt(entryId,payload){
   if(!hasSharedStorage()) throw new Error('Firebase에 로그인한 뒤 다시 시도해주세요.');
-  await receiptsRef(currentYear).doc(entryId).set({
+  const doc = {
     name:payload.name, type:payload.type, data:payload.data, size:payload.size||0,
     updatedAt:new Date().toISOString(), updatedBy:currentUser.uid
-  });
+  };
+  // 동아리 지원서처럼 여러 쪽짜리 서류: 첫 쪽은 data, 나머지 쪽 이미지는 morePages (한 문서 1MB 안에서)
+  if(Array.isArray(payload.morePages) && payload.morePages.length) doc.morePages = payload.morePages;
+  await receiptsRef(currentYear).doc(entryId).set(doc);
   receiptCache.set(`${currentYear}:${entryId}`,payload);
 }
 
@@ -2574,6 +2578,28 @@ async function fillReceiptBox(sheet,entries){
       img.alt = `${entry.desc||'내역'} 영수증`;
       img.src = receipt.data;
       figure.appendChild(img);
+      // 여러 쪽짜리 서류(동아리 지원서 등): 쪽마다 한 칸씩 넓게 표시하고 설명은 첫 쪽에만 붙인다
+      const more = Array.isArray(receipt.morePages) ? receipt.morePages.filter(src=>typeof src==='string' && src.startsWith('data:image/')) : [];
+      if(more.length){
+        figure.classList.add('is-doc-page');
+        const total = more.length + 1;
+        const firstCaption = document.createElement('figcaption');
+        firstCaption.textContent = `${entry.desc||''}${entry.amount!=null?' · '+fmtShort(entry.amount)+'원':''} (1/${total}쪽)`;
+        figure.appendChild(firstCaption);
+        box.appendChild(figure);
+        more.forEach((src,index)=>{
+          const pageFigure = document.createElement('figure');
+          pageFigure.className = 'payment-report-receipt-item is-doc-page';
+          const pageImg = document.createElement('img');
+          pageImg.alt = `${entry.desc||'내역'} 영수증 ${index+2}쪽`;
+          pageImg.src = src;
+          const pageCaption = document.createElement('figcaption');
+          pageCaption.textContent = `(${index+2}/${total}쪽)`;
+          pageFigure.append(pageImg,pageCaption);
+          box.appendChild(pageFigure);
+        });
+        continue;
+      }
     }else if(receipt){
       const note = document.createElement('div');
       note.className = 'payment-report-receipt-pdf';
@@ -2735,7 +2761,7 @@ async function loadReportSummary(force=false){
     if(token===reportLoadToken) reportLoading = false;
   }
   renderReport();
-  updateBudgetBalance();
+  updateBudgetHint();
 }
 
 // ---------- 세부 거래 내역: 선택한 월만 읽기 (승인일·승인번호 기준 월) ----------
@@ -4109,7 +4135,7 @@ function beginEntryEdit(entry){
   document.getElementById('f-spender').value = entry.spender || '';
   document.getElementById('f-amount').value = entry.amount ?? '';
   mokSelect.value = classification;
-  updateBudgetBalance();
+  updateBudgetHint();
   document.getElementById('btn-add').textContent = '수정 저장';
   document.getElementById('btn-cancel-entry-edit').classList.remove('hidden');
   showExistingReceipt(entry);
@@ -5311,46 +5337,50 @@ function refreshMokOptions(){
     option.textContent = '예산 관리에서 목을 먼저 등록해주세요';
     select.appendChild(option);
   }
-  updateBudgetBalance();
+  updateBudgetHint();
 }
 
-// ---------- 새 입력: 선택한 목의 예산 잔액·소진 경고 ----------
-// 판정·문구 규칙은 features.js(budgetStatus·describeBudget), 테스트는 features.test.js.
-// 승인 집행액은 보고서 집계(reportSummary), 진행 중 금액은 화면에 불러온 입력완료·결의완료 내역에서 가져온다.
-// 화면 모양은 세부 계정과목 칸 바로 아래의 '예산 힌트' 카드(.budget-hint: 숫자 2열 + 진행 막대 + 안내 문구).
-function updateBudgetBalance(){
+// ---------- 새 입력: 선택한 목의 예산 힌트 (v2.13 화면) ----------
+// 세부 계정과목을 고르면 그 목의 예산·집행·잔여를 보여 주고, 지금 입력한 금액을 넣으면 어떻게 되는지 알려 줍니다.
+// 판정·문구·막대 규칙은 features.js(budgetStatus·describeBudget), 테스트는 features.test.js.
+// 승인 집행액은 보고서 집계(reportSummary), 진행 중 금액은 화면에 불러온 입력완료·결의완료 내역에서 가져옵니다.
+async function updateBudgetHint(){
   const box = document.getElementById('budget-hint');
   if(!box || typeof ShowMeFeatures === 'undefined') return;
-  const hide = ()=>{ box.hidden = true; box.className = 'budget-hint'; box.innerHTML = ''; };
-  const messageOnly = (text, level)=>{
-    box.className = 'budget-hint' + (level ? ` level-${level}` : '');
-    box.innerHTML = `<div class="budget-hint-msg">${escapeHTML(text)}</div>`;
-    box.hidden = false;
-  };
   const type = currentGubun==='수입' ? 'income' : 'expense';
   let cls = null;
   try{ cls = JSON.parse(document.getElementById('f-mok').value || 'null'); }catch(e){}
-  if(!cls || !cls.mok || !hasAccount(type, cls)){ hide(); return; }
+  if(!cls || !cls.mok || !hasAccount(type, cls) || !hasSharedStorage()){ box.hidden = true; return; }
 
+  const token = ++budgetHintToken;
   if(reportSummary === null){
-    // 승인 집행액이 아직 없으면 보고서 집계를 한 번 불러온 뒤 다시 계산한다 (실패해도 반복해서 읽지 않음)
-    const failed = budgetSummaryRequested && !budgetSummaryLoading && !reportLoading;
-    messageOnly(failed ? '승인 집행액을 불러오지 못했습니다. 보고서 탭을 한 번 열어 주세요.' : '승인 집행액을 불러오는 중…');
-    if(!budgetSummaryRequested && !reportLoading){
-      budgetSummaryRequested = true;
-      budgetSummaryLoading = true;
-      loadReportSummary().finally(()=>{ budgetSummaryLoading = false; updateBudgetBalance(); });
-    }else if(reportLoading && !budgetSummaryLoading){
-      clearTimeout(budgetBalanceTimer);   // 다른 곳에서 이미 불러오는 중이면 잠시 뒤 다시 확인
-      budgetBalanceTimer = setTimeout(updateBudgetBalance, 1000);
+    if(reportLoading){
+      // 다른 곳에서 이미 집계를 불러오는 중이면 잠시 뒤 다시 확인 (끝나면 loadReportSummary가 다시 그림)
+      box.hidden = false;
+      box.className = 'budget-hint';
+      box.textContent = '예산 집행 현황을 불러오는 중…';
+      clearTimeout(budgetBalanceTimer);
+      budgetBalanceTimer = setTimeout(updateBudgetHint, 1000);
+      return;
     }
-    return;
+    if(!budgetSummaryRequested){
+      // 승인 집행액이 아직 없으면 보고서 집계를 한 번 불러온 뒤 그립니다 (실패해도 반복해서 읽지 않음)
+      budgetSummaryRequested = true;
+      box.hidden = false;
+      box.className = 'budget-hint';
+      box.textContent = '예산 집행 현황을 불러오는 중…';
+      try{ await loadReportSummary(); }catch(error){ /* 아래에서 집계 없이 표시 */ }
+      if(token !== budgetHintToken) return;
+    }
   }
 
+  // 관·항 이름은 '_관'·'_항' 접미사 없이 저장된 옛 내역과도 맞도록 비교용으로 정리
   const normGwan = v => normalizeCategoryName(v,'_관');
   const normHang = v => normalizeCategoryName(v,'_항');
   const target = {gubun:currentGubun, gwan:normGwan(cls.gwan), hang:normHang(cls.hang), category:cls.mok};
-  const approved = ShowMeFeatures.approvedSpentFromSummary(reportSummary.cells, currentGubun, cls.gwan, cls.hang, cls.mok, {normGwan, normHang});
+  const approved = reportSummary
+    ? ShowMeFeatures.approvedSpentFromSummary(reportSummary.cells, currentGubun, cls.gwan, cls.hang, cls.mok, {normGwan, normHang})
+    : 0;
   const pending = ShowMeFeatures.pendingSpent(ledger, target, {
     excludeId: editingEntryId || undefined,   // 수정 중인 내역 자신은 진행 중 금액에서 뺀다
     resolve: e=>{ const r = resolveEntryClassification(e); return {gwan:normGwan(r.gwan), hang:normHang(r.hang), category:r.category}; }
@@ -5362,25 +5392,14 @@ function updateBudgetBalance(){
     approved, pending,
     newAmount: Number.isFinite(typed) ? typed : 0
   });
-  const text = ShowMeFeatures.describeBudget(status, fmt);
-
-  if(status.level === 'nobudget'){ messageOnly(text.headline); return; }   // 예산도 집행도 없는 목: 안내 한 줄만
-  const cell = (label, value)=>`<span>${label} <b>${escapeHTML(value)}</b></span>`;
-  const pct = v => (v === null || v === undefined) ? '-' : `${(Math.round(v*10)/10).toFixed(1)}%`;
-  const cells = status.type==='income'
-    ? [cell('수입 예산', fmt(status.budget)), cell('승인', fmt(status.approved)), cell('진행 중', fmt(status.pending)), cell('달성률', pct(status.pctNow))]
-    : [cell('예산', fmt(status.budget)), cell('승인', fmt(status.approved)), cell('진행 중', fmt(status.pending)), cell('잔여', fmt(status.remaining))];
-  // 진행 막대: 금액을 입력했으면 입력 후 소진율, 아니면 현재 소진율 (0~100%로 제한)
-  const barPct = status.budget > 0
-    ? Math.max(0, Math.min(100, (status.newAmount ? status.pctAfter : status.pctNow) || 0))
-    : (status.level==='over' ? 100 : 0);
-  const level = status.level==='warn' || status.level==='over' ? status.level : '';
-  box.className = 'budget-hint' + (level ? ` level-${level}` : '');
-  box.innerHTML =
-    `<div class="budget-hint-row">${cells.join('')}</div>` +
-    `<div class="budget-bar"><i style="width:${barPct}%"></i></div>` +
-    (text.headline ? `<div class="budget-hint-msg">${escapeHTML(text.headline)}</div>` : '');
+  const view = ShowMeFeatures.describeBudget(status, fmt);
   box.hidden = false;
+  box.className = `budget-hint level-${view.level}`;
+  box.innerHTML =
+    `<div class="budget-hint-row">${view.rows.map(([label,value])=>`<span>${label} <b>${escapeHTML(value)}</b></span>`).join('')}</div>` +
+    `<div class="budget-bar"><i style="width:${view.barPct.toFixed(1)}%"></i></div>` +
+    `<div class="budget-hint-msg">${escapeHTML(view.message)}</div>` +
+    (reportSummary ? '' : '<div>승인 집계를 불러오지 못해 진행 중 금액만 반영했습니다.</div>');
 }
 
 function hasAccount(type, classification){ return ShowMeEntryTools.hasAccount(accountCategories, type, classification); }
@@ -5499,7 +5518,7 @@ function clearEntryForm(){
   document.getElementById('f-spender').value = '';
   receiptRemoveOnSave = false;
   resetReceiptInput();
-  updateBudgetBalance();
+  updateBudgetHint();
 }
 
 // ---------- 여러 건 한꺼번에 입력 (CSV·TXT 업로드 / 엑셀 붙여넣기) ----------
@@ -5675,6 +5694,7 @@ function activateTab(view){
 
   document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active', b===button));
   document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active', v===panel));
+    if(view==='club' && appReady && typeof renderClubView==='function') renderClubView();
     if(view==='report' && appReady){
       renderReport();
       if(monthlyReportDirty && currentMonthlyReportMonth>=1 && currentMonthlyReportMonth<=12){
@@ -5697,8 +5717,8 @@ document.getElementById('btn-export-ledger').addEventListener('click',exportLedg
 document.getElementById('btn-gubun-income').addEventListener('click', ()=>setGubun('수입'));
 document.getElementById('btn-gubun-expense').addEventListener('click', ()=>setGubun('지출'));
 document.getElementById('btn-add').addEventListener('click', addEntry);
-document.getElementById('f-mok').addEventListener('change', updateBudgetBalance);
-document.getElementById('f-amount').addEventListener('input', updateBudgetBalance);
+document.getElementById('f-mok').addEventListener('change', updateBudgetHint);
+document.getElementById('f-amount').addEventListener('input', updateBudgetHint);
 initBulkEntryImport();
 document.getElementById('btn-cancel-entry-edit').addEventListener('click',()=>{
   cancelEntryEdit();

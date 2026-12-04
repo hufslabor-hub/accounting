@@ -965,7 +965,7 @@ body {
 }
 
 /* 1) 글자 크기: 제목(h1~h4, 섹션 번호, 머리말 기관명, 차트 제목)과 PDF 지급 보고서 서식은 제외 */
-body *:not(h1):not(h2):not(h3):not(h4):not(h1 *):not(h2 *):not(h3 *):not(h4 *):not(.sec-num):not(.org):not(.title):not(.chart-title):not(.app-clock):not(.payment-report-sheet):not(.payment-report-sheet *):not(canvas):not(svg):not(svg *){
+body *:not(h1):not(h2):not(h3):not(h4):not(h1 *):not(h2 *):not(h3 *):not(h4 *):not(.sec-num):not(.org):not(.title):not(.chart-title):not(.app-clock):not(.payment-report-sheet):not(.payment-report-sheet *):not(.cd-doc):not(.cd-doc *):not(canvas):not(svg):not(svg *){
   font-size:var(--fs-ctl,var(--fs-base)) !important;
 }
 /* 터치 기기·모바일의 입력칸은 16px (아이폰이 입력 시 화면을 확대하지 않도록) */
@@ -974,7 +974,7 @@ body *:not(h1):not(h2):not(h3):not(h4):not(h1 *):not(h2 *):not(h3 *):not(h4 *):n
 }
 
 /* 2) 표 제목 행 높이 통일 (지급 보고서 서식 표는 제외) */
-table:not(.payment-report-document) thead th{
+table:not(.payment-report-document):not(.cd-table) thead th{
   height:var(--th-height) !important;
   padding:0 10px !important;
   line-height:1.3 !important;
@@ -1348,3 +1348,45 @@ dialog.bulk-entry-dialog::backdrop{background:rgba(59,73,83,.55);}
   .hierarchy-table .hierarchy-row-delete{font-size:12px;}
   .hierarchy-total-message{white-space:normal;font-size:10px;line-height:1.3;padding:2px;word-break:keep-all;}
 }
+
+/* 지급 보고서 영수증 칸: 여러 쪽짜리 서류(동아리 지원서 등)는 쪽마다 한 칸 폭으로 크게 */
+.payment-report-receipt-item.is-doc-page{flex:1 1 100%;}
+.payment-report-receipt-item.is-doc-page img{width:100%;max-height:none;}
+
+/* 동아리 탭 */
+.tab-badge{display:inline-block;min-width:18px;margin-left:6px;padding:0 5px;border-radius:9px;background:#c0392b;color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center;}
+.tab-badge.hidden{display:none;}
+.club-link-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+.club-link-row input{flex:1 1 320px;min-width:0;}
+.club-link-row a{text-decoration:none;display:inline-block;}
+.club-note{margin:10px 0 0;}
+.club-settings-grid{display:grid;grid-template-columns:1fr 2fr auto;gap:12px;align-items:end;}
+.club-settings-save{align-self:end;}
+.club-table .club-status{display:inline-block;padding:2px 9px;border-radius:10px;font-size:12px;font-weight:700;background:#fff0cf;color:#7a5400;}
+.club-table .club-status.is-registered{background:#dbefdc;color:#1f5a2a;}
+.club-table .club-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;}
+.club-table .club-actions button{padding:5px 10px;}
+dialog.club-dialog{width:min(900px,calc(100% - 24px));max-height:92vh;padding:0;border:1px solid var(--line);color:var(--ink);}
+dialog.club-dialog::backdrop{background:rgba(59,73,83,.55);}
+.club-dialog-body{padding:16px 20px 22px;overflow:auto;max-height:calc(92vh - 70px);background:var(--paper);}
+.club-register{margin-top:6px;padding:14px 16px;border:1px solid var(--line);background:var(--paper-2);}
+.club-register h3{margin:0 0 6px;}
+.club-register-grid{display:grid;grid-template-columns:1fr 2fr;gap:12px;}
+.club-register-grid .club-wide{grid-column:1/-1;}
+.club-reg-status{margin:10px 0;font-size:13px;font-weight:700;min-height:1.2em;}
+.club-reg-status.is-error{color:#8a1f14;}
+@media (max-width:700px){
+  .club-settings-grid,.club-register-grid{grid-template-columns:1fr;}
+}
+
+/* 자료 내보내기 창 */
+dialog.export-dialog{width:min(640px,calc(100% - 24px));max-height:92vh;padding:0;border:1px solid var(--line);color:var(--ink);}
+dialog.export-dialog::backdrop{background:rgba(59,73,83,.55);}
+.export-dialog-body{padding:16px 20px 22px;overflow:auto;max-height:calc(92vh - 70px);background:var(--paper);}
+.export-group{margin:0 0 12px;padding:10px 14px 12px;border:1px solid var(--line);background:var(--paper-2);}
+.export-group legend{padding:0 6px;font-weight:700;font-size:13px;}
+.export-choice{display:flex;align-items:flex-start;gap:8px;margin:6px 0;cursor:pointer;line-height:1.5;}
+.export-choice input{margin-top:4px;flex:none;}
+.export-note{margin:4px 0 10px;}
+.export-status{min-height:1.4em;margin:8px 0;font-weight:700;font-size:13px;}
+.export-status.is-error{color:#8a1f14;}
